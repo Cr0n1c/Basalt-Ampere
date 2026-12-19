@@ -23,7 +23,7 @@ CONFIG_PATHS = ("model", "tokenizer", "image-dir")       # relative to the confi
 # a model entry's own, and what it may also inherit from the top-level "engine"; other server options are the server's
 ENTRY_OPTIONS = frozenset({"model", "alias"})
 MODEL_OPTIONS = frozenset({
-    "gpu", "gpu-mode", "gpu-share", "vision", "vision-exe", "media-cache", "max-running", "kv-pool", "idle-sleep", "idle-unload", "min-free-vram-mib", "fit-max-tokens",
+    "gpu", "gpu-mode", "gpu-share", "vision", "vision-exe", "media-cache", "max-running", "kv-pool", "idle-sleep", "idle-unload", "min-free-vram-mib", "pool-balance", "fit-max-tokens",
     "grammar", "reasoning-effort", "reasoning-budget-tokens", "thinking-loop-tokens", "thinking-max-codeblocks", "answer-room", "temperature", "top-p", "top-k", "min-p",
     "presence-penalty", "frequency-penalty", "repetition-penalty", "penalty-last-n", "seed", "video-max-tokens"})
 GRAMMAR_DEFAULT = True                      # the `grammar` option when neither the file nor the command line sets it
@@ -561,6 +561,17 @@ def image_url_host(text: str) -> str:
     return text.strip()
 
 
+def pool_balance(text: str) -> int:
+    """--pool-balance: a whole number of requests, 0 or more."""
+    try:
+        n = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"pool-balance must be a whole number, got {text!r}") from None
+    if n < 0:
+        raise argparse.ArgumentTypeError(f"pool-balance must be 0 or more, got {n}")
+    return n
+
+
 def running_count(text: str) -> int:
     """argparse type: a whole number of request slots, 1..RUNNING_MAX."""
     try:
@@ -741,6 +752,10 @@ def build_parser() -> argparse.ArgumentParser:
             ("thinking-temperature", "the thinking block's temperature; temperature applies after </think>")):
         ap.add_argument(f"--{key}", type=sampling_option(key.replace("-", "_")), metavar="N", default=None,
                         help=f"default {key.replace('-', '_')} for requests that leave it out, over the model file's: {text}")
+    ap.add_argument("--pool-balance", type=pool_balance, default=None, metavar="N",
+                    help="with --gpu-mode pool: a replica whose cache holds the prompt's head keeps the request only "
+                         "while it runs at most N more requests than the least busy replica; past that the request "
+                         "goes to the least busy one (0 = always the least busy; default: keep it while it has a free slot)")
     ap.add_argument("--min-free-vram-mib", type=int, default=None,
                     help="load an unloaded model only when this much VRAM is free, else answer 503")
     ap.add_argument("--reasoning-effort", type=str.lower, choices=("none", "low", "medium", "high", "xhigh", "max"),

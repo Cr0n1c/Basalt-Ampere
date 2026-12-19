@@ -29,6 +29,7 @@ from serve.config import (  # noqa: E402
     engine_flags_of,
     load_config_file,
     model_settings,
+    pool_balance,
     running_count,
     parse_settings,
     sampling_defaults_from_config,
@@ -568,7 +569,7 @@ class EveryOption(unittest.TestCase):
             return True
         if act.choices:
             return [c for c in act.choices][-1]
-        if act.type is int or act.type is running_count or act.type is budget_count:
+        if act.type is int or act.type is running_count or act.type is budget_count or act.type is pool_balance:
             return 7
         if act.dest == "answer_room":
             return 7
